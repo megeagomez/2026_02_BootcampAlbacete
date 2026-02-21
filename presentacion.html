@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ingenier�a de Datos Aumentada en Fabric - MCP</title>
+<style>
+  /* ─── RESET & BASE ──────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --dark:    #0f1f35;
+    --dark2:   #1e3352;
+    --blue:    #0078D4;
+    --blue2:   #005fa3;
+    --teal:    #007b84;
+    --teal2:   #00a8b5;
+    --gold:    #b87000;
+    --gold2:   #e09400;
+    --purple:  #5e20a8;
+    --white:   #ffffff;
+    --text:    #112238;
+    --subtext: #4a607a;
+    --card-bg: rgba(255,255,255,0.82);
+    --card-border: rgba(0,120,212,0.22);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #eef2f8;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  /* ─── SLIDE ENGINE ──────────────────────────────────── */
+  .deck {
+    position: fixed; inset: 0; z-index: 3;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 36px 72px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .55s ease, transform .55s ease;
+    transform: translateX(60px);
+    overflow: hidden;
+  }
+  .slide.active {
+    opacity: 1; pointer-events: all;
+    transform: translateX(0);
+  }
+  .slide.exit-left {
+    opacity: 0; transform: translateX(-60px);
+    pointer-events: none;
+  }
+
+  /* ─── BACKGROUNDS ──────────────────────────────────── */
+  #bg-cover {
+    position: fixed; inset: 0; z-index: 0;
+    background: url('presentacion.jpg') center/cover no-repeat;
+    transition: opacity .5s;
+  }
+  #bg-cover.hidden { opacity: 0; pointer-events: none; }
+
+  #bg-diapos {
+    position: fixed; inset: 0; z-index: 0;
+    background: url('diapos.jpg') center/cover no-repeat;
+    opacity: 0; transition: opacity .4s;
+  }
+  #bg-diapos.visible { opacity: 1; }
+
+  #bg-overlay {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: rgba(235,241,252,0.18);
+    opacity: 0; transition: opacity .4s;
+  }
+  #bg-overlay.visible { opacity: 1; }
+
+  /* ─── PARTICLES ─────────────────────────────────────── */
+  #particles {
+    position: fixed; inset: 0; z-index: 2;
+    pointer-events: none; overflow: hidden;
+    opacity: 0; transition: opacity .5s;
+    mix-blend-mode: multiply;
+  }
+  #particles.visible { opacity: 1; }
+  .particle {
+    position: absolute; border-radius: 50%;
+    animation: float linear infinite; opacity: 0;
+  }
+  @keyframes float {
+    0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+    10%  { opacity: 0.18; }
+    90%  { opacity: 0.08; }
+    100% { transform: translateY(-120px) scale(1); opacity: 0; }
+  }
+
+  /* ─── PROGRESS BAR ──────────────────────────────────── */
+  #progress-bar {
+    position: fixed; bottom: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, var(--blue), var(--teal2), var(--gold2));
+    transition: width .5s ease; z-index: 100;
+    opacity: 0; transition: opacity .4s, width .5s ease;
+  }
+  #progress-bar.visible { opacity: 1; }
+  #slide-counter {
+    position: fixed; bottom: 12px; right: 20px;
+    font-size: 11px; color: var(--subtext); letter-spacing: 1px;
+    z-index: 100; opacity: 0; transition: opacity .4s;
+  }
+  #slide-counter.visible { opacity: 1; }
+
+  /* ─── NAV ARROWS ────────────────────────────────────── */
+  .nav-btn {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    background: rgba(0,120,212,0.12); border: 1px solid rgba(0,120,212,0.25);
+    color: var(--blue); font-size: 20px; width: 40px; height: 40px;
+    border-radius: 50%; cursor: pointer; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(6px);
+    transition: background .2s, color .2s, transform .2s, opacity .4s;
+    opacity: 0;
+  }
+  .nav-btn.visible { opacity: 1; }
+  .nav-btn:hover { background: rgba(0,120,212,0.25); color: var(--dark); transform: translateY(-50%) scale(1.1); }
+  .nav-btn:disabled { opacity: 0.22 !important; cursor: not-allowed; }
+  .nav-btn:disabled:hover { transform: translateY(-50%) scale(1); background: rgba(0,120,212,0.12); }
+  #prev { left: 14px; }
+  #next { right: 14px; }
+
+  /* ─── SLIDE CONTENT UTILITIES ───────────────────────── */
+  .slide > * { position: relative; z-index: 1; }
+
+  .tag {
+    font-size: 10px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--teal); margin-bottom: 12px;
+    animation: fadeUp .5s .1s both;
+  }
+
+  h1 {
+    font-size: clamp(1.9rem, 3.8vw, 3rem);
+    font-weight: 800; line-height: 1.15;
+    text-align: center; color: var(--dark);
+    animation: fadeUp .6s .2s both;
+  }
+  h2 {
+    font-size: clamp(1.4rem, 2.8vw, 2.2rem);
+    font-weight: 800; line-height: 1.2;
+    text-align: center; margin-bottom: 28px; color: var(--dark);
+    animation: fadeUp .6s .15s both;
+  }
+  h3 { font-size: 1rem; font-weight: 700; color: var(--dark2); margin-bottom: 5px; }
+
+  .accent { color: var(--gold); }
+  .blue   { color: var(--blue); }
+  .teal   { color: var(--teal); }
+
+  .subtitle {
+    font-size: clamp(1rem, 1.6vw, 1.2rem);
+    color: var(--subtext); margin-top: 16px; text-align: center;
+    animation: fadeUp .6s .35s both;
+  }
+
+  .divider {
+    width: 80px; height: 3px; margin: 20px auto;
+    background: linear-gradient(90deg, var(--blue), var(--teal));
+    border-radius: 2px;
+    animation: expand .7s .3s both;
+  }
+  @keyframes expand { from { width: 0; } to { width: 80px; } }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── CARDS / GRID ──────────────────────────────────── */
+  .grid {
+    display: grid; gap: 16px; width: 100%; max-width: 1000px;
+  }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    backdrop-filter: blur(12px);
+    animation: fadeUp .5s both;
+    transition: transform .25s, border-color .25s, box-shadow .25s;
+    box-shadow: 0 2px 12px rgba(0,80,160,.07);
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    border-color: var(--teal2);
+    box-shadow: 0 8px 28px rgba(0,120,212,.14);
+  }
+  .card .icon {
+    font-size: 1.8rem; margin-bottom: 9px; display: block;
+  }
+  .card p { color: var(--subtext); font-size: .88rem; }
+
+  /* staggered delays for children */
+  .card:nth-child(1) { animation-delay: .2s; }
+  .card:nth-child(2) { animation-delay: .35s; }
+  .card:nth-child(3) { animation-delay: .5s; }
+  .card:nth-child(4) { animation-delay: .3s; }
+  .card:nth-child(5) { animation-delay: .45s; }
+  .card:nth-child(6) { animation-delay: .6s; }
+
+  /* ─── AGENDA / LIST ────────────────────────────────── */
+  .agenda-list {
+    list-style: none; max-width: 680px; width: 100%;
+  }
+  .agenda-list li {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 18px;
+    border-left: 3px solid var(--blue);
+    background: var(--card-bg);
+    border-radius: 0 12px 12px 0;
+    margin-bottom: 9px;
+    animation: fadeUp .5s both;
+    font-size: 1rem; font-weight: 500; color: var(--dark);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 1px 8px rgba(0,80,160,.06);
+    transition: border-color .2s, background .2s;
+  }
+  .agenda-list li:hover { border-color: var(--gold); background: rgba(192,120,0,.05); }
+  .agenda-list li:nth-child(1) { animation-delay: .2s; }
+  .agenda-list li:nth-child(2) { animation-delay: .32s; }
+  .agenda-list li:nth-child(3) { animation-delay: .44s; }
+  .agenda-list li:nth-child(4) { animation-delay: .56s; }
+  .agenda-list li:nth-child(5) { animation-delay: .68s; }
+  .agenda-list li:nth-child(6) { animation-delay: .80s; }
+  .agenda-list li .num {
+    font-size: .75rem; font-weight: 800; color: var(--teal);
+    min-width: 24px; text-align: center; letter-spacing: 1px;
+  }
+
+  /* ─── BIG QUOTE ─────────────────────────────────────── */
+  .big-quote {
+    font-size: clamp(1.4rem, 2.8vw, 2rem);
+    font-weight: 300; text-align: center;
+    line-height: 1.55; max-width: 800px; color: var(--dark);
+    animation: fadeUp .7s .2s both;
+  }
+  .big-quote strong { font-weight: 800; color: var(--gold); }
+
+  /* ─── HIGHLIGHT BOX ─────────────────────────────────── */
+  .highlight-box {
+    background: rgba(0,120,212,.07);
+    border: 1px solid rgba(0,120,212,.22);
+    border-radius: 14px;
+    padding: 18px 24px;
+    animation: fadeUp .6s .25s both;
+    backdrop-filter: blur(8px);
+  }
+
+  /* ─── CODE BLOCK ─────────────────────────────────────── */
+  .code-box {
+    background: #0d1117; border: 1px solid rgba(0,188,242,.25);
+    border-radius: 12px; padding: 18px 22px;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: .85rem; color: #a5f3fc;
+    text-align: left; line-height: 1.7;
+    max-width: 820px; width: 100%;
+    animation: fadeUp .6s .3s both;
+    overflow: auto;
+  }
+  .code-box .kw  { color: #c792ea; }
+  .code-box .str { color: #c3e88d; }
+  .code-box .cm  { color: #546e7a; font-style: italic; }
+  .code-box .prop{ color: #82aaff; }
+  .code-box .num { color: #f78c6c; }
+
+  /* ─── TIMELINE ──────────────────────────────────────── */
+  .timeline {
+    max-width: 820px; width: 100%;
+    display: flex; flex-direction: column; gap: 0;
+  }
+  .tl-item {
+    display: flex; gap: 20px; align-items: flex-start;
+    animation: fadeUp .5s both;
+  }
+  .tl-item:nth-child(1) { animation-delay: .15s; }
+  .tl-item:nth-child(2) { animation-delay: .28s; }
+  .tl-item:nth-child(3) { animation-delay: .41s; }
+  .tl-item:nth-child(4) { animation-delay: .54s; }
+  .tl-item:nth-child(5) { animation-delay: .67s; }
+  .tl-line {
+    display: flex; flex-direction: column; align-items: center;
+    flex-shrink: 0;
+  }
+  .tl-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--teal); flex-shrink: 0; margin-top: 4px;
+    box-shadow: 0 0 10px var(--teal);
+  }
+  .tl-track {
+    width: 2px; flex: 1; min-height: 24px;
+    background: linear-gradient(to bottom, var(--teal), transparent);
+  }
+  .tl-content {
+    padding-bottom: 18px;
+  }
+  .tl-content h3 { color: var(--blue); font-size: .97rem; }
+  .tl-content p  { font-size: .87rem; color: var(--subtext); margin-top: 2px; }
+
+  /* ─── PILL BADGE ─────────────────────────────────────── */
+  .badge {
+    display: inline-block; padding: 3px 12px;
+    border-radius: 20px; font-size: .75rem; font-weight: 700;
+    letter-spacing: .5px;
+  }
+  .badge-blue   { background: rgba(0,120,212,.1);  color: var(--blue);   border: 1px solid rgba(0,120,212,.35); }
+  .badge-gold   { background: rgba(184,112,0,.1);  color: var(--gold);   border: 1px solid rgba(184,112,0,.35); }
+  .badge-teal   { background: rgba(0,123,132,.1);  color: var(--teal);   border: 1px solid rgba(0,123,132,.35); }
+  .badge-purple { background: rgba(94,32,168,.1);  color: var(--purple); border: 1px solid rgba(94,32,168,.35); }
+
+  /* ─── ARCH DIAGRAM ──────────────────────────────────── */
+  .arch {
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px; flex-wrap: wrap; max-width: 900px; width: 100%;
+    animation: fadeUp .6s .2s both;
+  }
+  .arch-box {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    backdrop-filter: blur(10px); border-radius: 12px;
+    padding: 14px 18px; text-align: center; min-width: 110px;
+    box-shadow: 0 2px 10px rgba(0,80,160,.07);
+    transition: border-color .2s, transform .2s;
+  }
+  .arch-box:hover { border-color: var(--teal2); transform: scale(1.04); }
+  .arch-box .icon { font-size: 1.6rem; display: block; margin-bottom: 5px; }
+  .arch-box strong { font-size: .9rem; color: var(--dark); }
+  .arch-box p { font-size: .75rem; color: var(--subtext); }
+  .arch-arrow { font-size: 1.4rem; color: var(--teal2); animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:.4; transform: scaleX(1); } 50% { opacity:1; transform: scaleX(1.2); } }
+
+  /* ─── TITLE SLIDE SPECIFIC ──────────────────────────── */
+  #slide-0 { padding: 0; cursor: pointer; overflow: hidden; }
+  #slide-1 { text-align: center; padding: 32px 80px; }
+  .title-logo {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+    animation: fadeUp .6s .05s both; justify-content: center;
+  }
+  .fabric-badge {
+    background: linear-gradient(135deg, #0078D4, #00BCF2);
+    color: #fff; padding: 4px 14px; border-radius: 20px;
+    font-size: .8rem; font-weight: 700; letter-spacing: 1px;
+  }
+  .title-glow { color: var(--dark); }
+  .speaker-info {
+    margin-top: 28px; font-size: .88rem; color: var(--subtext);
+    animation: fadeUp .6s .6s both;
+    border-top: 1px solid rgba(0,80,160,.1); padding-top: 18px; width: 100%; text-align: center;
+  }
+
+  /* ─── CLOSING SLIDE ──────────────────────────────────── */
+  .closing-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    max-width: 800px; width: 100%;
+  }
+  .closing-cta {
+    background: linear-gradient(135deg, var(--blue), var(--teal2));
+    border-radius: 16px; padding: 22px; color: #fff;
+    text-align: center; grid-column: 1/-1;
+    animation: fadeUp .6s .5s both;
+    cursor: pointer; transition: transform .2s, box-shadow .2s;
+  }
+  .closing-cta:hover { transform: scale(1.02); box-shadow: 0 8px 36px rgba(0,120,212,.25); }
+
+  /* ─── VS COMPARISON ─────────────────────────────────── */
+  .vs-grid {
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    gap: 18px; max-width: 900px; width: 100%; align-items: start;
+  }
+  .vs-label {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; font-weight: 900; color: var(--gold); padding-top: 30px;
+  }
+
+  /* ─── FEATURE LIST ───────────────────────────────────── */
+  .feat-list {
+    list-style: none; max-width: 800px; width: 100%;
+  }
+  .feat-list li {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 8px 0; border-bottom: 1px solid rgba(0,80,160,.07);
+    animation: fadeUp .5s both;
+    font-size: .88rem; color: var(--dark);
+  }
+  .feat-list li:nth-child(1) { animation-delay: .2s; }
+  .feat-list li:nth-child(2) { animation-delay: .3s; }
+  .feat-list li:nth-child(3) { animation-delay: .4s; }
+  .feat-list li:nth-child(4) { animation-delay: .5s; }
+  .feat-list li:nth-child(5) { animation-delay: .6s; }
+  .feat-list li:nth-child(6) { animation-delay: .7s; }
+  .feat-check { color: var(--teal); margin-top: 1px; flex-shrink: 0; }
+  .feat-minus  { color: var(--subtext); margin-top: 1px; flex-shrink: 0; }
+
+  /* ─── STATS ROW ─────────────────────────────────────── */
+  .stats-row {
+    display: flex; gap: 24px; justify-content: center; flex-wrap: wrap;
+  }
+  .stat-box {
+    text-align: center; animation: fadeUp .5s both;
+  }
+  .stat-box:nth-child(1) { animation-delay: .2s; }
+  .stat-box:nth-child(2) { animation-delay: .35s; }
+  .stat-box:nth-child(3) { animation-delay: .5s; }
+  .stat-num {
+    font-size: 2.5rem; font-weight: 900;
+    background: linear-gradient(90deg, var(--blue), var(--teal2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .stat-label { font-size: .8rem; color: var(--subtext); }
+
+  /* ─── DEMO PILL ──────────────────────────────────────── */
+  .demo-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,123,132,.1); border: 1px solid var(--teal);
+    border-radius: 24px; padding: 5px 16px; font-size: .87rem; color: var(--dark);
+    animation: fadeUp .6s .5s both;
+  }
+  .demo-dot { width:7px; height:7px; border-radius:50%; background: var(--teal);
+    animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:.2; } }
+
+  /* ─── CALLOUT BOXES ──────────────────────────────────── */
+  .callout {
+    border-radius: 12px; padding: 14px 18px;
+    display: flex; gap: 12px; align-items: flex-start;
+    font-size: .88rem; animation: fadeUp .5s .4s both;
+    backdrop-filter: blur(8px);
+  }
+  .callout-warn { background: rgba(200,100,0,.08); border: 1px solid rgba(200,100,0,.3); color: var(--dark); }
+  .callout-info { background: rgba(0,120,212,.08); border: 1px solid rgba(0,120,212,.28); color: var(--dark); }
+  .callout-ok   { background: rgba(0,123,132,.08); border: 1px solid rgba(0,123,132,.3);  color: var(--dark); }
+
+  /* ─── TOOL TABLE ─────────────────────────────────────── */
+  .tool-table {
+    width: 100%; max-width: 920px; border-collapse: collapse;
+    animation: fadeUp .5s .2s both; font-size: .8rem;
+    background: var(--card-bg); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 2px 14px rgba(0,80,160,.08);
+  }
+  .tool-table th {
+    background: rgba(0,120,212,.12); color: var(--dark2);
+    padding: 9px 14px; text-align: left; font-weight: 700;
+    font-size: .78rem; letter-spacing: .5px;
+  }
+  .tool-table td { padding: 7px 14px; border-bottom: 1px solid rgba(0,80,160,.07); color: var(--dark); }
+  .tool-table tr:last-child td { border-bottom: none; }
+  .tool-table tr:hover td { background: rgba(0,120,212,.04); }
+  .tool-table code { font-family: 'Cascadia Code','Consolas',monospace; font-size: .79rem; color: var(--blue); background: rgba(0,120,212,.08); padding: 1px 5px; border-radius: 4px; }
+
+  /* ─── GITHUB SLIDE ───────────────────────────────────── */
+  .gh-hero {
+    background: var(--card-bg);
+    border: 2px solid rgba(0,120,212,.3);
+    border-radius: 24px; padding: 32px 48px; text-align: center;
+    max-width: 800px; width: 100%;
+    box-shadow: 0 8px 40px rgba(0,80,160,.12);
+    animation: fadeUp .7s .2s both;
+  }
+  .gh-hero .gh-icon { font-size: 4rem; display: block; margin-bottom: 16px; }
+  .gh-url {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--blue), var(--teal2));
+    color: #fff; font-size: 1.2rem; font-weight: 800;
+    padding: 10px 30px; border-radius: 14px; letter-spacing: .5px;
+    margin: 16px 0; animation: fadeUp .6s .4s both;
+    text-decoration: none; transition: transform .2s, box-shadow .2s;
+  }
+  .gh-url:hover { transform: scale(1.04); box-shadow: 0 6px 24px rgba(0,120,212,.3); }
+  .gh-chips { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 18px; animation: fadeUp .6s .55s both; }
+  .gh-chips .chip {
+    background: var(--card-bg); border: 1px solid var(--card-border);
+    border-radius: 20px; padding: 5px 14px; font-size: .83rem; font-weight: 600; color: var(--dark);
+    box-shadow: 0 1px 6px rgba(0,80,160,.07);
+  }
+
+  /* GIF grande para la diapositiva GitHub */
+  .gh-gif {
+    width: 520px; max-width: 86%; height: auto; display: block; margin: 18px auto 6px;
+    border-radius: 12px; box-shadow: 0 10px 40px rgba(0,80,160,.14);
+  }
+  @media (max-width: 820px) {
+    .gh-gif { width: 420px; }
+  }
+  @media (max-width: 520px) {
+    .gh-gif { width: 300px; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- Background elements -->
+<div id="bg-cover"></div>
+<div id="bg-diapos"></div>
+<div id="bg-overlay"></div>
+<div id="particles"></div>
+
+<!-- Navigation -->
+<button id="prev" class="nav-btn" title="Anterior (←)">&#8592;</button>
+<button id="next" class="nav-btn" title="Siguiente (→)">&#8594;</button>
+
+<!-- Progress -->
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 0 — PORTADA IMAGEN (pura, sin contenido)
+══════════════════════════════════════════════════════ -->
+<div class="deck">
+
+<section class="slide active" id="slide-0">
+  <!-- Empty — presentacion.jpg fills the whole screen via #bg-cover JS -->
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 1 — TÍTULO
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-1">
+  <div class="title-logo">
+    <span>🧩</span>
+    <span class="fabric-badge">Microsoft Fabric</span>
+    <span style="opacity:.5;">&#x2715;</span>
+    <span class="fabric-badge" style="background:linear-gradient(135deg,#7B2FBE,#00B7C3)">MCP</span>
+  </div>
+  <h1 class="title-glow">
+    Ingeniería de Datos<br/><span class="accent">Aumentada</span> en Fabric
+  </h1>
+  <div class="divider"></div>
+  <p class="subtitle" style="font-size:1.2rem;color:var(--blue);">
+    Un MCP para documentar, generar y mantener<br/>tus proyectos de datos
+  </p>
+  <div class="demo-pill" style="margin-top:24px;">
+    <div class="demo-dot"></div>
+    Sesión técnica · Código real · Demo en vivo
+  </div>
+  <div class="speaker-info">
+    febrero 2026 &nbsp;·&nbsp; Albacete &nbsp;·&nbsp; Data Community
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 2 — QUÉ ESPERAR
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-2">
+  <div class="tag">Esta sesión</div>
+  <h2>¿Qué esperar de <span class="accent">esta sesión</span>?</h2>
+  <ul class="agenda-list">
+    <li><span class="num">01</span><div><strong>No vamos a <em>usar</em> un MCP</strong> — vamos a <span style="color:var(--gold);font-weight:700">crear uno desde cero</span></div></li>
+    <li><span class="num">02</span><div>¿Por qué Python no puede usar el <strong>endpoint XMLA</strong>? Y qué hacemos en su lugar</div></li>
+    <li><span class="num">03</span><div>Caso práctico: un agente que <strong>entiende TMDL</strong> (el lenguaje de Fabric) y usa DuckDB</div></li>
+    <li><span class="num">04</span><div>Cómo se <strong>construyó</strong> — arquitectura real, decisiones de diseño</div></li>
+    <li><span class="num">05</span><div><strong>Demo real</strong> — funcionalidades del agente en acción</div></li>
+    <li><span class="num">06</span><div>Proyecto <strong>público en GitHub</strong> — te lo llevas</div></li>
+  </ul>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 3 — LA PREGUNTA CLAVE
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-3">
+  <div class="tag">El punto de partida</div>
+  <p class="big-quote">
+    "Hay cientos de servidores MCP públicos.<br/>
+    ¿Por qué querría yo <strong>construir el mío propio</strong>?"
+  </p>
+  <div class="divider" style="margin:24px auto;"></div>
+  <div class="grid grid-3" style="max-width:860px;">
+    <div class="card" style="border-color:rgba(184,112,0,.3);">
+      <span class="icon">🎯</span>
+      <h3 style="color:var(--gold);">Contexto propio</h3>
+      <p>Tu stack, tus convenciones, tus datos. Los MCP públicos no conocen tu proyecto.</p>
+    </div>
+    <div class="card" style="border-color:rgba(0,120,212,.3);">
+      <span class="icon">🔒</span>
+      <h3 style="color:var(--blue);">Control total</h3>
+      <p>Decides qué expone el agente, qué puede ejecutar y qué queda fuera de su alcance.</p>
+    </div>
+    <div class="card" style="border-color:rgba(0,123,132,.3);">
+      <span class="icon">⚡</span>
+      <h3 style="color:var(--teal);">Ventaja competitiva</h3>
+      <p>Automatizas lo que nadie más ha automatizado en tu dominio.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 4 — QUÉ ES MCP
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-4">
+  <div class="tag">Fundamentos</div>
+  <h2>¿Qué es <span class="blue">Model Context Protocol</span>?</h2>
+  <div class="arch" style="margin-bottom:22px;">
+    <div class="arch-box">
+      <span class="icon">🤖</span>
+      <strong>LLM / Agente</strong>
+      <p>Claude, GPT-4, Copilot…</p>
+    </div>
+    <div class="arch-arrow">⇌</div>
+    <div class="arch-box" style="border-color:var(--teal);background:rgba(0,123,132,.06);">
+      <span class="icon">🔌</span>
+      <strong>Servidor MCP</strong>
+      <p>Herramientas / contexto</p>
+    </div>
+    <div class="arch-arrow">⇌</div>
+    <div class="arch-box">
+      <span class="icon">🗄️</span>
+      <strong>Tu mundo</strong>
+      <p>Fabric, TMDL, APIs…</p>
+    </div>
+  </div>
+  <div class="grid grid-2" style="max-width:800px;">
+    <div class="highlight-box">
+      <h3 style="color:var(--blue);margin-bottom:8px;">🛠 Tools</h3>
+      <p>Funciones que el LLM puede invocar: leer schemas, generar código, analizar reportes…</p>
+    </div>
+    <div class="highlight-box">
+      <h3 style="color:var(--gold);margin-bottom:8px;">📚 Resources &amp; Prompts</h3>
+      <p>Contexto estático que enriquece las respuestas: glosarios, patrones, convenciones.</p>
+    </div>
+  </div>
+  <p style="color:var(--subtext);font-size:.84rem;margin-top:14px;animation:fadeUp .5s .6s both;">
+    Estándar abierto de Anthropic · compatible con Claude, Cursor, VS Code, Copilot Studio y más
+  </p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 5 — USAR VS CREAR
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-5">
+  <div class="tag">La diferencia que importa</div>
+  <h2><span style="color:var(--subtext);">Usar</span> un MCP vs <span class="accent">Crear</span> un MCP</h2>
+  <div class="vs-grid">
+    <div>
+      <div class="card">
+        <h3 style="color:var(--subtext);margin-bottom:10px;">👤 Consumidor</h3>
+        <ul class="feat-list">
+          <li><span class="feat-minus">—</span><div>Limitado a las tools disponibles</div></li>
+          <li><span class="feat-minus">—</span><div>Dependes de actualizaciones de terceros</div></li>
+          <li><span class="feat-minus">—</span><div>Sin conocimiento de tu dominio</div></li>
+          <li><span class="feat-minus">—</span><div>Posibles problemas de privacidad</div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="vs-label">VS</div>
+    <div>
+      <div class="card" style="border-color:rgba(0,123,132,.4);background:rgba(0,123,132,.04);">
+        <h3 style="color:var(--teal);margin-bottom:10px;">🏗️ Creador</h3>
+        <ul class="feat-list">
+          <li><span class="feat-check">✓</span><div><strong>Tú defines qué puede hacer el agente</strong></div></li>
+          <li><span class="feat-check">✓</span><div><strong>Integras tu contexto de negocio</strong></div></li>
+          <li><span class="feat-check">✓</span><div><strong>Controlas los datos que fluyen</strong></div></li>
+          <li><span class="feat-check">✓</span><div><strong>Evolucionas a tu ritmo</strong></div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 6 — TMDL
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-6">
+  <div class="tag">El dominio del agente</div>
+  <h2>¿Qué es <span class="accent">TMDL</span>?</h2>
+  <div style="display:flex;gap:22px;align-items:flex-start;max-width:960px;width:100%;">
+    <div style="flex:1;">
+      <div class="highlight-box" style="margin-bottom:12px;">
+        <p style="font-size:.97rem;"><strong>Tabular Model Definition Language</strong></p>
+        <p style="color:var(--subtext);font-size:.88rem;margin-top:6px;">Formato de texto plano de Fabric / Power BI para versionar modelos semánticos. Reemplaza el binario .pbix en proyectos serios.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <span class="badge badge-blue">📦 Tablas</span>
+        <span class="badge badge-gold">📐 Medidas DAX</span>
+        <span class="badge badge-teal">🔗 Relaciones</span>
+        <span class="badge badge-purple">👁 Perspectivas</span>
+        <span class="badge badge-blue">🔒 Row-level Security</span>
+        <span class="badge badge-gold">🌍 Traducciones</span>
+      </div>
+    </div>
+    <div class="code-box" style="flex:1.2;max-width:none;">
+<span class="cm">// modelo/tables/Sales.tmdl</span>
+<br/><span class="kw">table</span> <span class="prop">Sales</span>
+<br/>  <span class="kw">column</span> <span class="prop">SalesAmount</span>
+<br/>    <span class="kw">dataType</span>: <span class="str">decimal</span>
+<br/>
+<br/>  <span class="kw">measure</span> <span class="prop">Total Sales</span> =
+<br/>    <span class="str">SUM</span>(<span class="prop">Sales</span>[SalesAmount])
+<br/>    <span class="kw">formatString</span>: <span class="str">"#,##0.00 €"</span>
+<br/>
+<br/>  <span class="kw">partition</span> <span class="prop">Sales-partition</span>
+<br/>    <span class="kw">mode</span>: <span class="str">import</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 7 — ¿POR QUÉ NO XMLA?
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-7">
+  <div class="tag">Decisión de arquitectura</div>
+  <h2>¿Por qué <span style="text-decoration:line-through;color:var(--subtext);">XMLA</span>? → <span class="blue">Power BI REST API</span></h2>
+  <div style="display:flex;gap:20px;max-width:960px;width:100%;align-items:flex-start;">
+    <div style="flex:1;display:flex;flex-direction:column;gap:12px;">
+      <div class="callout callout-warn">
+        <span style="font-size:1.3rem;">⚠️</span>
+        <div>
+          <strong>El endpoint XMLA requiere ADOMD.NET</strong><br/>
+          <span style="font-size:.85rem;">Es una librería .NET (Microsoft.AnalysisServices).<br/>Desde Python es <strong>casi imposible</strong> consumirlo directamente — necesitarías .NET interop, COM, o un proceso separado.</span>
+        </div>
+      </div>
+      <div class="callout callout-info">
+        <span style="font-size:1.3rem;">ℹ️</span>
+        <div>
+          <strong>XMLA sirve para DATA</strong><br/>
+          <span style="font-size:.85rem;">Ejecutar MDX/DAX queries contra el modelo en vivo. No es lo que necesitamos para documentar y generar TMDL.</span>
+        </div>
+      </div>
+      <div class="callout callout-ok">
+        <span style="font-size:1.3rem;">✅</span>
+        <div>
+          <strong>La solución: <code style="color:var(--blue)">GET /datasets/{id}/getDefinition</code></strong><br/>
+          <span style="font-size:.85rem;">Power BI REST API devuelve el TMDL completo como ZIP de archivos de texto. <strong>Solo definiciones, nunca datos.</strong></span>
+        </div>
+      </div>
+    </div>
+    <div class="code-box" style="flex:1;">
+<span class="cm"># Lo que NO funciona bien desde Python:</span>
+<br/><span class="cm"># import adodbapi, pythonnet, ADOMD.NET…</span>
+<br/>
+<br/><span class="cm"># Lo que SÍ funciona:</span>
+<br/><span class="kw">import</span> requests, zipfile, io
+<br/>
+<br/>r = requests.<span class="prop">post</span>(
+<br/>  <span class="str">f"https://api.powerbi.com/v1.0/myorg/</span>
+<br/>  <span class="str">datasets/{dataset_id}/getDefinition"</span>,
+<br/>  headers={<span class="str">"Authorization"</span>: <span class="str">f"Bearer {token}"</span>}
+<br/>)
+<br/>z = zipfile.<span class="prop">ZipFile</span>(io.<span class="prop">BytesIO</span>(r.content))
+<br/><span class="cm"># → archivos .tmdl listos para parsear</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 8 — ARQUITECTURA
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-8">
+  <div class="tag">Back-stage</div>
+  <h2>Arquitectura del <span class="accent">servidor MCP</span></h2>
+  <div style="display:flex;flex-direction:column;gap:10px;max-width:920px;width:100%;align-items:center;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="arch-box">
+        <span class="icon">🤖</span>
+        <strong>Claude / VS Code</strong>
+        <p>Cliente MCP</p>
+      </div>
+      <div class="arch-arrow">⇌</div>
+      <div class="arch-box" style="border-color:var(--gold);background:rgba(184,112,0,.05);">
+        <span class="icon">🔌</span>
+        <strong>Servidor MCP (Python)</strong>
+        <p>@mcp.tool() · stdio</p>
+      </div>
+    </div>
+    <div style="color:var(--teal);font-size:1.3rem;">⬇</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+      <div class="arch-box">
+        <span class="icon">🔐</span>
+        <strong>Azure Identity</strong>
+        <p>device code flow</p>
+      </div>
+      <div class="arch-box" style="border-color:rgba(0,120,212,.35);background:rgba(0,120,212,.04);">
+        <span class="icon">☁️</span>
+        <strong>Power BI REST API</strong>
+        <p>getDefinition → TMDL ZIP</p>
+      </div>
+      <div class="arch-box">
+        <span class="icon">🐍</span>
+        <strong>TMDL Parser Python</strong>
+        <p>parsea archivos locales</p>
+      </div>
+      <div class="arch-box" style="border-color:rgba(0,123,132,.35);background:rgba(0,123,132,.04);">
+        <span class="icon">🦆</span>
+        <strong>DuckDB</strong>
+        <p>metadata offline</p>
+      </div>
+    </div>
+    <div style="animation:fadeUp .5s .55s both;font-size:.82rem;color:var(--subtext);margin-top:4px;">
+      <strong style="color:var(--teal);">Offline-first:</strong> descarga una vez → todo el análisis corre contra DuckDB local
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 9 — CÓMO SE CONSTRUYÓ
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-9">
+  <div class="tag">El proceso</div>
+  <h2>Cómo se <span class="blue">construyó</span></h2>
+  <div class="timeline">
+    <div class="tl-item">
+      <div class="tl-line"><div class="tl-dot" style="background:var(--blue);box-shadow:0 0 8px var(--blue);"></div><div class="tl-track"></div></div>
+      <div class="tl-content">
+        <h3>1 · Definición del dominio</h3>
+        <p>Mapear qué problemas reales tiene un desarrollador de Fabric: documentación desactualizada, DAX inconsistente, onboarding lento.</p>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-line"><div class="tl-dot" style="background:var(--gold);box-shadow:0 0 8px var(--gold);"></div><div class="tl-track"></div></div>
+      <div class="tl-content">
+        <h3>2 · Diseño de herramientas</h3>
+        <p>Decidir verbos: <code style="color:var(--blue)">get_model_info</code>, <code style="color:var(--blue)">get_table_details</code>, <code style="color:var(--blue)">create_model_from_reports</code>… Cada tool = una responsabilidad clara.</p>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-line"><div class="tl-dot" style="background:var(--teal);box-shadow:0 0 8px var(--teal);"></div><div class="tl-track"></div></div>
+      <div class="tl-content">
+        <h3>3 · Python + MCP SDK + DuckDB</h3>
+        <p>Servidor con <code style="color:var(--blue)">@mcp.tool()</code> decorators. DuckDB persiste metadata de modelos, tablas, medidas, reportes y dependencias DAX.</p>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-line"><div class="tl-dot" style="background:var(--purple);box-shadow:0 0 8px var(--purple);"></div><div class="tl-track"></div></div>
+      <div class="tl-content">
+        <h3>4 · DaxTokenizer para dependencias</h3>
+        <p>Tokeniza expresiones DAX para resolver dependencias transitivas entre medidas. Clave para saber qué usar y qué eliminar.</p>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-line"><div class="tl-dot"></div><div class="tl-track" style="background:transparent;"></div></div>
+      <div class="tl-content">
+        <h3>5 · Iteración guiada por uso real</h3>
+        <p>Cada prompt que fallaba → nueva tool o mejor descripción. Loop corto. Integración final con VS Code Copilot.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 10 — EL AGENTE PROTAGONISTA
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-10">
+  <div class="tag">El protagonista</div>
+  <h2>El agente que <span class="blue">entiende tu modelo</span></h2>
+  <div class="stats-row" style="margin-bottom:22px;">
+    <div class="stat-box"><div class="stat-num">TMDL</div><div class="stat-label">Lenguaje nativo</div></div>
+    <div class="stat-box"><div class="stat-num">DuckDB</div><div class="stat-label">Backend offline</div></div>
+    <div class="stat-box"><div class="stat-num">100%</div><div class="stat-label">Bajo nuestro control</div></div>
+  </div>
+  <div class="grid grid-3" style="max-width:900px;">
+    <div class="card">
+      <span class="icon">📝</span>
+      <h3 style="color:var(--blue);">Documentar</h3>
+      <p>Genera documentación automática de tablas, medidas y relaciones desde el TMDL.</p>
+    </div>
+    <div class="card">
+      <span class="icon">⚙️</span>
+      <h3 style="color:var(--gold);">Generar</h3>
+      <p>Crea modelos optimizados basándose en los reportes reales y dependencias DAX.</p>
+    </div>
+    <div class="card">
+      <span class="icon">🔧</span>
+      <h3 style="color:var(--teal);">Mantener</h3>
+      <p>Detecta qué columnas/medidas se usan de verdad. Reduce el modelo al mínimo necesario.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 11 — HERRAMIENTAS REALES
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-11">
+  <div class="tag">Lo que realmente tiene</div>
+  <h2>Los <span class="accent">tools</span> del servidor MCP</h2>
+  <table class="tool-table">
+    <thead><tr><th>Tool</th><th>Categoría</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td><code>powerbi_login_interactive</code></td><td>🔐 Auth</td><td>Autenticación vía device code flow (Azure Identity)</td></tr>
+      <tr><td><code>powerbi_download_workspace</code></td><td>☁️ Descarga</td><td>Descarga TMDL + reportes vía API, ejecuta DaxTokenizer → DuckDB</td></tr>
+      <tr><td><code>get_model_info</code></td><td>🔍 Modelo</td><td>Tablas, relaciones y culturas (offline desde DuckDB)</td></tr>
+      <tr><td><code>get_table_details</code></td><td>🔍 Modelo</td><td>Columnas, medidas y particiones de una tabla</td></tr>
+      <tr><td><code>analyze_report</code></td><td>📊 Reportes</td><td>Columnas y medidas usadas por un informe concreto</td></tr>
+      <tr><td><code>generate_report_svg</code></td><td>📊 Reportes</td><td>Renderiza visualmente el layout de páginas del reporte</td></tr>
+      <tr><td><code>create_model_from_reports</code></td><td>✂️ Análisis</td><td>Modelo optimizado: DuckDB + dependencias DAX transitivas resueltas</td></tr>
+      <tr><td><code>analyze_model_usage_bd</code></td><td>✂️ Análisis</td><td>Qué columnas/medidas se usan real vs qué hay en el modelo</td></tr>
+      <tr><td><code>querydb</code></td><td>🦆 DuckDB</td><td>SQL directo contra la base de datos local de metadata</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 12 — DAXTOKENIZER
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-12">
+  <div class="tag">El módulo clave</div>
+  <h2><span class="accent">DaxTokenizer</span> — dependencias transitivas</h2>
+  <div style="display:flex;gap:20px;max-width:960px;width:100%;align-items:flex-start;">
+    <div style="flex:1;display:flex;flex-direction:column;gap:12px;">
+      <div class="highlight-box">
+        <h3 style="color:var(--blue);margin-bottom:6px;">¿Qué problema resuelve?</h3>
+        <p style="font-size:.88rem;">Un reporte usa <code style="color:var(--blue)">Total Margin %</code>. Pero esa medida llama a <code style="color:var(--blue)">Total Margin</code>, que llama a <code style="color:var(--blue)">Total Sales</code> y <code style="color:var(--blue)">Total Cost</code>. El modelo mínimo viable necesita <strong>todas</strong> esas medidas y sus columnas base.</p>
+      </div>
+      <div class="highlight-box">
+        <h3 style="color:var(--teal);margin-bottom:6px;">¿Cómo funciona?</h3>
+        <p style="font-size:.88rem;">Tokeniza expresiones DAX → grafo de dependencias → resolución transitiva → persiste en tabla <code style="color:var(--blue)">semantic_model_measure_dependencies</code> de DuckDB.</p>
+      </div>
+      <div class="callout callout-ok">
+        <span>✅</span>
+        <div style="font-size:.85rem;"><strong>Resultado:</strong> <code style="color:var(--blue)">create_model_from_reports</code> genera un modelo <strong>exactamente optimizado</strong> para esos reportes, sin basura.</div>
+      </div>
+    </div>
+    <div class="code-box" style="flex:1;">
+<span class="cm"># DuckDB — tabla de dependencias</span>
+<br/><span class="kw">SELECT</span>
+<br/>  source_measure,
+<br/>  depends_on_measure,
+<br/>  depends_on_column
+<br/><span class="kw">FROM</span> semantic_model_measure_dependencies
+<br/><span class="kw">WHERE</span> source_measure = <span class="str">'Total Margin %'</span>
+<br/>
+<br/><span class="cm">-- resultado:</span>
+<br/><span class="cm">-- Total Margin %  → Total Margin</span>
+<br/><span class="cm">-- Total Margin    → Total Sales</span>
+<br/><span class="cm">-- Total Margin    → Total Cost</span>
+<br/><span class="cm">-- Total Sales     → Sales[Amount]</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 13 — DEMO EN VIVO
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-13">
+  <div class="tag">Manos a la obra</div>
+  <h2 style="margin-bottom:14px;"><span class="blue">Demo</span> en vivo</h2>
+  <div class="demo-pill" style="margin-bottom:26px;font-size:.97rem;padding:9px 22px;">
+    <div class="demo-dot"></div>
+    VS Code + Copilot + Servidor MCP
+  </div>
+  <div class="grid grid-3" style="max-width:820px;">
+    <div class="card" style="text-align:center;">
+      <span class="icon">1️⃣</span>
+      <h3 style="color:var(--teal);">Autenticar</h3>
+      <p>Device code flow → token Azure → acceso al workspace de Fabric</p>
+    </div>
+    <div class="card" style="text-align:center;">
+      <span class="icon">2️⃣</span>
+      <h3 style="color:var(--gold);">Descargar</h3>
+      <p>Power BI API → TMDL ZIP → DaxTokenizer → DuckDB</p>
+    </div>
+    <div class="card" style="text-align:center;">
+      <span class="icon">3️⃣</span>
+      <h3 style="color:var(--blue);">Preguntar</h3>
+      <p>Lenguaje natural desde el chat de Copilot → análisis offline</p>
+    </div>
+  </div>
+  <div class="code-box" style="margin-top:18px;max-width:680px;">
+    <span class="cm"># .vscode/mcp.json</span>
+    <br/>{<span class="prop">"servers"</span>: {<span class="prop">"fabric-tmdl"</span>: {
+    <br/>  <span class="prop">"command"</span>: <span class="str">"uv"</span>,
+    <br/>  <span class="prop">"args"</span>: [<span class="str">"run"</span>, <span class="str">"python"</span>, <span class="str">"-m"</span>, <span class="str">"fabric_mcp"</span>]
+    <br/>}}}
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 14 — GITHUB / OPEN SOURCE
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-14">
+  <div class="tag">Proyecto público</div>
+  <div class="gh-hero">
+    <span class="gh-icon">🐙</span>
+    <img src="party-over-excited.gif" alt="party" class="gh-gif" />
+    <h2 style="font-size:clamp(1.6rem,3.2vw,2.6rem);margin-bottom:8px;">
+      Proyecto <span class="accent">público</span> y <span class="blue">colaborativo</span>
+    </h2>
+    <p style="color:var(--subtext);font-size:1rem;margin-bottom:18px;">Está en GitHub. Es tuyo. Úsalo, fórkalo, mejóralo.</p>
+    <a class="gh-url" href="https://github.com/megeagomez" target="_blank">
+      github.com/megeagomez
+    </a>
+    <p style="color:var(--subtext);font-size:.9rem;margin-top:14px;max-width:520px;margin-left:auto;margin-right:auto;">
+      Estaría encantado de recibir <strong>feedback</strong>, <strong>issues</strong> y <strong>pull requests</strong>.<br/>
+      Si lo usas en tu proyecto, cuéntame cómo te va. 🙌
+    </p>
+    <div class="gh-chips">
+      <span class="chip">⭐ Dale una estrella</span>
+      <span class="chip">🐛 Abre un issue</span>
+      <span class="chip">🔀 Manda un PR</span>
+      <span class="chip">📣 Compártelo</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 15 — CIERRE
+══════════════════════════════════════════════════════ -->
+<section class="slide" id="slide-15">
+  <div class="tag">Para llevar</div>
+  <h2>Lo que <span class="accent">te llevas</span> hoy</h2>
+  <div class="closing-grid">
+    <div class="card">
+      <span class="icon">💡</span>
+      <h3 style="color:var(--gold);">Mentalidad</h3>
+      <p>Piensa como creador de herramientas de IA, no solo como usuario.</p>
+    </div>
+    <div class="card">
+      <span class="icon">🏗️</span>
+      <h3 style="color:var(--blue);">Patrón replicable</h3>
+      <p>El mismo enfoque vale para cualquier dominio: dbt, Lakehouse, Synapse…</p>
+    </div>
+    <div class="card">
+      <span class="icon">🔐</span>
+      <h3 style="color:var(--teal);">Control y privacidad</h3>
+      <p>Tus datos no salen de tu entorno. Offline-first. Tú decides qué entiende el agente.</p>
+    </div>
+    <div class="card">
+      <span class="icon">🦆</span>
+      <h3 style="color:var(--dark2);">DuckDB + DaxTokenizer</h3>
+      <p>Técnicas reales para análisis de dependencias y modelos optimizados.</p>
+    </div>
+    <div class="closing-cta">
+      <p style="font-size:1.2rem;font-weight:700;">¿Qué parte de tu stack podría tener su propio MCP?</p>
+      <p style="opacity:.9;margin-top:8px;font-size:.95rem;">
+        🐙 <strong>github.com/megeagomez</strong> &nbsp;·&nbsp; Preguntas bienvenidas 🙌
+      </p>
+    </div>
+  </div>
+</section>
+
+</div><!-- /.deck -->
+
+<script>
+// ─── PARTICLES ──────────────────────────────────────────────
+const container = document.getElementById('particles');
+const colors = ['#0078D4','#005fa3','#b87000','#007b84','#5e20a8'];
+for (let i = 0; i < 24; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  const size = Math.random() * 4 + 2;
+  p.style.cssText = `
+    width:${size}px; height:${size}px;
+    left:${Math.random()*100}%;
+    background:${colors[Math.floor(Math.random()*colors.length)]};
+    animation-duration:${Math.random()*14+10}s;
+    animation-delay:${Math.random()*12}s;
+  `;
+  container.appendChild(p);
+}
+
+// ─── BACKGROUND / CHROME SWITCHING ──────────────────────────
+function setChrome(isImageSlide) {
+  const bgCover   = document.getElementById('bg-cover');
+  const bgDiapos  = document.getElementById('bg-diapos');
+  const bgOverlay = document.getElementById('bg-overlay');
+  const pts       = document.getElementById('particles');
+  const bar       = document.getElementById('progress-bar');
+  const ctr       = document.getElementById('slide-counter');
+  const prev      = document.getElementById('prev');
+  const next      = document.getElementById('next');
+
+  if (isImageSlide) {
+    bgCover.classList.remove('hidden');
+    bgDiapos.classList.remove('visible');
+    bgOverlay.classList.remove('visible');
+    pts.classList.remove('visible');
+    bar.classList.remove('visible');
+    ctr.classList.remove('visible');
+    prev.classList.remove('visible');
+    next.classList.remove('visible');
+  } else {
+    bgCover.classList.add('hidden');
+    bgDiapos.classList.add('visible');
+    bgOverlay.classList.add('visible');
+    pts.classList.add('visible');
+    bar.classList.add('visible');
+    ctr.classList.add('visible');
+    prev.classList.add('visible');
+    next.classList.add('visible');
+  }
+}
+
+// ─── SLIDE ENGINE ────────────────────────────────────────────
+const slides = Array.from(document.querySelectorAll('.slide'));
+const total  = slides.length;
+let current  = 0;
+let animating = false;
+
+function goTo(n) {
+  if (animating || n === current) return;
+  animating = true;
+  const dir = n > current ? 1 : -1;
+
+  slides[current].classList.remove('active');
+  slides[current].classList.add(dir > 0 ? 'exit-left' : 'exit-right');
+
+  setTimeout(() => {
+    slides[current].classList.remove('exit-left', 'exit-right');
+    slides[current].style.transform = '';
+    current = n;
+
+    slides[current].style.transform = `translateX(${dir > 0 ? '60px' : '-60px'})`;
+    slides[current].classList.add('active');
+    slides[current].offsetHeight; // reflow
+    slides[current].style.transform = '';
+
+    updateUI();
+    animating = false;
+  }, 420);
+}
+
+function updateUI() {
+  const isImage = (current === 0);
+  setChrome(isImage);
+
+  if (!isImage) {
+    const pct = (current / (total - 1)) * 100;
+    document.getElementById('progress-bar').style.width = Math.max(3, pct) + '%';
+    document.getElementById('slide-counter').textContent =
+      current.toString().padStart(2,'0') + ' / ' + (total - 1).toString().padStart(2,'0');
+  }
+
+  document.getElementById('prev').disabled = (current <= 1);
+  document.getElementById('next').disabled = (current >= total - 1);
+}
+
+// Slide-0 click advances to slide 1
+document.getElementById('slide-0').addEventListener('click', () => {
+  if (current === 0) goTo(1);
+});
+
+document.getElementById('prev').addEventListener('click', () => {
+  if (current > 1) goTo(current - 1);
+});
+document.getElementById('next').addEventListener('click', () => {
+  if (current < total - 1) goTo(current + 1);
+});
+
+document.addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) {
+    e.preventDefault();
+    if (current < total - 1) goTo(current + 1);
+  }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) {
+    e.preventDefault();
+    if (current > 0) goTo(current - 1);
+  }
+});
+
+// Touch swipe
+let touchX = 0;
+document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; });
+document.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) > 50) {
+    if (dx < 0 && current < total - 1) goTo(current + 1);
+    if (dx > 0 && current > 0) goTo(current - 1);
+  }
+});
+
+updateUI();
+</script>
+</body>
+</html>
